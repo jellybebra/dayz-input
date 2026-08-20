@@ -1,0 +1,27 @@
+AKE',302,188,9,'center',PAL.white);
+  pixelText('MOVE: LEFT THUMB',229,221,5,'center',PAL.grey);pixelText('CLAW • POUNCE • HISS',365,221,5,'center',PAL.grey);pixelText('WASD / SPACE / SHIFT / E',302,243,5,'center','#555a78');
+  // sound icon
+  ctx.fillStyle='#15192d';ctx.fillRect(W-38,7,31,22);pixelText(soundOn?'SND':'MUTE',W-22,21,5,'center',soundOn?PAL.cyan:PAL.red);
+}
+function drawUpgrade(){
+  ctx.fillStyle='#050711d9';ctx.fillRect(0,0,W,H);pixelText('CHOOSE A MUTATION',W/2,29,11,'center',PAL.white);pixelText(`LEVEL ${player.level}`,W/2,43,5,'center',PAL.cyan);
+  const rs=cardRects();for(let i=0;i<rs.length;i++){const r=rs[i],u=upgradeChoices[i];ctx.fillStyle=i===1?'#1c1935':'#15172a';ctx.fillRect(r.x,r.y,r.w,r.h);ctx.strokeStyle=i===1?PAL.magenta:PAL.violet;ctx.lineWidth=2;ctx.strokeRect(r.x,r.y,r.w,r.h);ctx.fillStyle='#252044';ctx.fillRect(r.x+8,r.y+9,r.w-16,38);pixelText(u.icon,r.x+r.w/2,r.y+35,16,'center',i===1?PAL.cyan:PAL.magenta);pixelText(u.title,r.x+r.w/2,r.y+66,7,'center',PAL.white);wrapText(u.desc,r.x+11,r.y+84,r.w-22,6,10,PAL.grey);pixelText('SELECT',r.x+r.w/2,r.y+r.h-12,5,'center',PAL.cyan);}
+}
+function drawPause(){ctx.fillStyle='#050711da';ctx.fillRect(0,0,W,H);panel(136,42,208,206,.95);pixelText('RIFT PAUSED',240,77,12,'center',PAL.white);button(164,102,152,40,'RESUME',PAL.cyan);button(164,154,152,40,'RESTART',PAL.magenta);button(164,206,152,32,soundOn?'SOUND: ON':'SOUND: OFF',soundOn?PAL.cyan:PAL.red);}
+function drawEnd(win){ctx.fillStyle='#050711dd';ctx.fillRect(0,0,W,H);panel(99,30,282,214,.94);pixelText(win?'THE BOX OPENS':'OUT OF LIVES',240,66,14,'center',win?PAL.cyan:PAL.red);pixelText(win?'THE HEIST IS COMPLETE':'THE VOID KEEPS THE MOONFISH',240,87,6,'center',PAL.grey);pixelText(`SCORE ${score}`,240,118,10,'center',PAL.white);pixelText(`TIME ${fmtTime(gameTime)}   KILLS ${kills}`,240,139,6,'center',PAL.cyan);pixelText(`LEVEL ${player.level}   ECHOES ${player.echoCount}`,240,154,5,'center',PAL.violet);button(149,177,182,42,win?'NEW HEIST':'RUN IT BACK',win?PAL.cyan:PAL.magenta);pixelText('TOUCH ANYWHERE',240,232,5,'center',PAL.grey);}
+function button(x,y,w,h,label,color){ctx.fillStyle=color;ctx.fillRect(x,y,w,h);ctx.fillStyle=PAL.void;ctx.fillRect(x+3,y+3,w-6,h-6);pixelText(label,x+w/2,y+h/2+3,8,'center',PAL.white);}
+function panel(x,y,w,h,a=.8){ctx.globalAlpha=a;ctx.fillStyle='#0a0d1b';ctx.fillRect(x,y,w,h);ctx.globalAlpha=1;ctx.strokeStyle='#303754';ctx.strokeRect(x,y,w,h);}
+function pixelText(text,x,y,size=6,align='left',color=PAL.white){ctx.save();ctx.font=`bold ${size}px ui-monospace,Menlo,Consolas,monospace`;ctx.textAlign=align;ctx.textBaseline='alphabetic';ctx.fillStyle='#02030a';ctx.fillText(text,x+1,y+1);ctx.fillStyle=color;ctx.fillText(text,x,y);ctx.restore();}
+function wrapText(text,x,y,maxW,size,lineH,color){ctx.save();ctx.font=`bold ${size}px ui-monospace,Menlo,Consolas,monospace`;ctx.fillStyle=color;ctx.textAlign='left';const words=text.split(' ');let line='',yy=y;for(const w of words){const test=line?line+' '+w:w;if(ctx.measureText(test).width>maxW&&line){ctx.fillText(line,x,yy);line=w;yy+=lineH;}else line=test;}if(line)ctx.fillText(line,x,yy);ctx.restore();}
+function drawScanlines(){ctx.globalAlpha=.055;ctx.fillStyle='#000';for(let y=0;y<H;y+=3)ctx.fillRect(0,y,W,1);ctx.globalAlpha=1;}
+
+// ------------------------------------------------------------
+// Boot
+// ------------------------------------------------------------
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;accumulator+=dt;while(accumulator>=FIXED){update(FIXED);accumulator-=FIXED;}render();requestAnimationFrame(frame);}
+requestAnimationFrame(frame);
+setTimeout(()=>rotateHint.classList.add('hint'),150);
+})();
+</script>
+</body>
+</html>

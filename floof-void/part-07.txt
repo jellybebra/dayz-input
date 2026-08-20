@@ -1,0 +1,89 @@
+me>0)banner.time-=dt;
+  for(const p of particles){p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.98;p.vy*=.98;}
+  particles=particles.filter(p=>p.life>0);
+}
+
+function updatePlayer(dt) {
+  const m=getMoveInput();
+  if(player.dashTime>0) {
+    player.dashTime-=dt; const sp=395;
+    player.vx=player.dashDirX*sp; player.vy=player.dashDirY*sp;
+    moveCircle(player,player.vx*dt,player.vy*dt,true);
+    player.dashTrail-=dt;
+    if(player.dashTrail<=0){player.dashTrail=.028;particles.push({x:player.x,y:player.y,vx:rnd(-16,16),vy:rnd(-16,16),life:.28,max:.28,color:PAL.cyan,size:4,kind:'square'});}
+    for(const e of enemies) if(!e.dead&&e.pounceSerial!==player.pounceSerial&&dist2(player.x,player.y,e.x,e.y)<(player.r+e.r+4)**2){e.pounceSerial=player.pounceSerial;hitEnemy(e,player.pounceDamage,'cat',player.facing);}
+  } else {
+    const targetX=m.x*player.speed,targetY=m.y*player.speed;
+    player.vx=lerp(player.vx,targetX,1-Math.pow(.001,dt)); player.vy=lerp(player.vy,targetY,1-Math.pow(.001,dt));
+    if(m.mag<.05){player.vx*=Math.pow(.003,dt);player.vy*=Math.pow(.003,dt);}
+    moveCircle(player,player.vx*dt,player.vy*dt,false);
+    if(m.mag>.15)player.facing=Math.atan2(m.y,m.x);
+  }
+  player.moving=Math.hypot(player.vx,player.vy)/Math.max(1,player.speed);
+  player.x=clamp(player.x,player.r,WORLD_W-player.r); player.y=clamp(player.y,player.r,WORLD_H-player.r);
+  player.tailAngle+=dt*(2.5+player.tailBlades*.35);
+  for(let i=0;i<player.tailBlades;i++){
+    const a=player.tailAngle+i*TAU/player.tailBlades, bx=player.x+Math.cos(a)*34, by=player.y+Math.sin(a)*34;
+    for(const e of enemies) if(!e.dead&&e.bladeCd<=0&&dist2(bx,by,e.x,e.y)<(7+e.r)**2){e.bladeCd=.28;hitEnemy(e,1.5+player.level*.08,'tail',a);}
+  }
+}
+
+function moveCircle(o,dx,dy,phase) {
+  o.x+=dx; if(!phase)resolveObstacles(o,'x',dx); o.y+=dy; if(!phase)resolveObstacles(o,'y',dy);
+}
+function resolveObstacles(o,axis,delta) {
+  for(const r of obstacles){if(r.type==='rug')continue;
+    const nx=clamp(o.x,r.x,r.x+r.w),ny=clamp(o.y,r.y,r.y+r.h),dx=o.x-nx,dy=o.y-ny,d2=dx*dx+dy*dy;
+    if(d2<o.r*o.r){
+      if(d2===0){if(axis==='x')o.x=delta>0?r.x-o.r:r.x+r.w+o.r;else o.y=delta>0?r.y-o.r:r.y+r.h+o.r;}
+      else {const d=Math.sqrt(d2),push=o.r-d;o.x+=dx/d*push;o.y+=dy/d*push;}
+      if(axis==='x')o.vx*=.2;else o.vy*=.2;
+    }
+  }
+}
+
+function updateEchoes(dt) {
+  for(const a of echoActions) if(!a.done&&gameTime>=a.at){a.done=true;
+    if(a.type==='claw')performClaw(a.x,a.y,a.a,a.range,a.arc,a.dmg,a.source);
+    if(a.type==='pounce')performPounce(a.x,a.y,a.x2,a.y2,a.dmg,a.source);
+    if(a.type==='hiss')performHiss(a.x,a.y,a.r,a.dmg,a.source);
+  }
+  echoActions=echoActions.filter(a=>!a.done||gameTime-a.at<.1);
+  for(const s of slashes)s.life-=dt; slashes=slashes.filter(s=>s.life>0);
+}
+
+function updateEnemies(dt) {
+  for(const e of enemies) {
+    if(e.dead)continue; e.hitFlash=Math.max(0,e.hitFlash-dt);e.touchCd=Math.max(0,e.touchCd-dt);e.resonanceCd=Math.max(0,e.resonanceCd-dt);e.bladeCd=Math.max(0,e.bladeCd-dt);
+    if(e.stun>0){e.stun-=dt;e.vx*=Math.pow(.01,dt);e.vy*=Math.pow(.01,dt);e.x+=e.vx*dt;e.y+=e.vy*dt;continue;}
+    if(e.type==='dust') updateDust(e,dt);
+    if(e.type==='laser') updateLaser(e,dt);
+    if(e.type==='roomba') updateRoomba(e,dt);
+    if(e.type==='guardian') updateGuardian(e,dt);
+    if(e.type==='boss') updateBoss(e,dt);
+    e.x=clamp(e.x,e.r,WORLD_W-e.r);e.y=clamp(e.y,e.r,WORLD_H-e.r);
+    if(!e.boss)resolveObstacles(e,'x',e.vx*dt);
+    if(dist2(e.x,e.y,player.x,player.y)<(e.r+player.r-1)**2&&e.touchCd<=0){e.touchCd=.7;playerHit(e.x,e.y);}
+  }
+  enemies=enemies.filter(e=>!e.dead || gameTime-e.lastHit<.25);
+}
+function updateDust(e,dt){
+  const a=Math.atan2(player.y-e.y,player.x-e.x)+Math.sin(gameTime*3+e.ang)*.22;e.vx=lerp(e.vx,Math.cos(a)*e.speed,.08);e.vy=lerp(e.vy,Math.sin(a)*e.speed,.08);moveCircle(e,e.vx*dt,e.vy*dt,false);
+}
+function updateLaser(e,dt){
+  const d=Math.hypot(player.x-e.x,player.y-e.y),a=Math.atan2(player.y-e.y,player.x-e.x);let dir=0;if(d<130)dir=-1;else if(d>210)dir=1;
+  const strafe=Math.sin(gameTime*1.7+e.ang);e.vx=lerp(e.vx,(Math.cos(a)*dir+Math.cos(a+Math.PI/2)*strafe*.65)*e.speed,.06);e.vy=lerp(e.vy,(Math.sin(a)*dir+Math.sin(a+Math.PI/2)*strafe*.65)*e.speed,.06);moveCircle(e,e.vx*dt,e.vy*dt,false);
+  e.shoot-=dt;if(e.shoot<=0&&d<330){e.shoot=rnd(1.5,2.2);shootProjectile(e.x,e.y,a,125,'laser');}
+}
+function updateRoomba(e,dt){
+  const a=Math.atan2(player.y-e.y,player.x-e.x);e.timer-=dt;
+  if(e.mode==='seek'){e.vx=lerp(e.vx,Math.cos(a)*e.speed,.08);e.vy=lerp(e.vy,Math.sin(a)*e.speed,.08);if(e.timer<=0){e.mode='tele';e.timer=.65;e.ang=a;}}
+  else if(e.mode==='tele'){e.vx*=.88;e.vy*=.88;if(e.timer<=0){e.mode='charge';e.timer=.55;sfx('pounce');}}
+  else {e.vx=Math.cos(e.ang)*190;e.vy=Math.sin(e.ang)*190;if(e.timer<=0){e.mode='seek';e.timer=rnd(1.8,2.8);}}
+  moveCircle(e,e.vx*dt,e.vy*dt,false);
+}
+function updateGuardian(e,dt){
+  const r=relics[e.guards], tx=r&&!r.collected?r.x:player.x,ty=r&&!r.collected?r.y:player.y;
+  e.ang+=dt*.75; const ox=tx+Math.cos(e.ang)*62,oy=ty+Math.sin(e.ang)*62;
+  e.vx=lerp(e.vx,(ox-e.x)*.9,.05);e.vy=lerp(e.vy,(oy-e.y)*.9,.05);moveCircle(e,e.vx*dt,e.vy*dt,false);
+  e.timer-=dt;if(e.timer<=0){e.timer

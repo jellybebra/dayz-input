@@ -1,0 +1,87 @@
+t;
+}
+function aimAngle() {
+  const m=getMoveInput();
+  if(Math.hypot(m.x,m.y)>.2) return Math.atan2(m.y,m.x);
+  const e=nearestEnemy(190); return e?Math.atan2(e.y-player.y,e.x-player.x):player.facing;
+}
+function doClaw() {
+  if(state!=='playing'||player.clawCd>0||player.dashTime>0) return;
+  const now=gameTime;
+  if(now-player.clawChain<.48) player.clawStage=(player.clawStage+1)%3; else player.clawStage=0;
+  player.clawChain=now; player.clawCd=player.clawStage===2?.31:.19; player.attackAnim=.18;
+  const a=aimAngle(); player.facing=a;
+  const range=player.clawRange+(player.clawStage===2?9:0), arc=player.clawArc+(player.clawStage===2?.35:0);
+  const dmg=player.damage*(player.clawStage===2?1.55:1);
+  performClaw(player.x,player.y,a,range,arc,dmg,'cat');
+  for(let i=0;i<player.echoCount;i++) echoActions.push({at:gameTime+player.echoDelay+i*.42,type:'claw',x:player.x,y:player.y,a,range,arc,dmg:dmg*player.echoDamage,source:'echo'+i});
+  player.resonance=clamp(player.resonance+2,0,100); sfx('claw');
+}
+function performClaw(x,y,a,range,arc,dmg,source) {
+  slashes.push({x,y,a,life:.18,max:.18,range,source,kind:'claw'});
+  let hit=0;
+  for(const e of enemies) if(!e.dead) {
+    const d=Math.hypot(e.x-x,e.y-y), ad=Math.abs(angleDiff(Math.atan2(e.y-y,e.x-x),a));
+    if(d<range+e.r && ad<arc/2) { hitEnemy(e,dmg,source,a); hit++; }
+  }
+  if(hit) shake=Math.max(shake,source==='cat'?2.4:1.2);
+}
+function doPounce() {
+  if(state!=='playing'||player.pounceCd>0||player.dashTime>0) return;
+  const a=aimAngle(); player.facing=a; player.dashDirX=Math.cos(a); player.dashDirY=Math.sin(a);
+  player.dashTime=.22; player.pounceCd=player.pounceBaseCd; player.invuln=Math.max(player.invuln,.3); player.pounceSerial++;
+  player.attackAnim=.24; const d=82;
+  for(let i=0;i<player.echoCount;i++) echoActions.push({at:gameTime+player.echoDelay+i*.42,type:'pounce',x:player.x,y:player.y,x2:player.x+player.dashDirX*d,y2:player.y+player.dashDirY*d,dmg:player.pounceDamage*player.echoDamage,source:'echo'+i});
+  burst(player.x,player.y,PAL.cyan,10,75,2); sfx('pounce'); shake=3;
+  if(navigator.vibrate) navigator.vibrate(12);
+}
+function performPounce(x1,y1,x2,y2,dmg,source) {
+  slashes.push({x:x1,y:y1,x2,y2,a:Math.atan2(y2-y1,x2-x1),life:.28,max:.28,source,kind:'line'});
+  for(const e of enemies) if(!e.dead && pointSegDist(e.x,e.y,x1,y1,x2,y2)<e.r+9) hitEnemy(e,dmg,source,Math.atan2(y2-y1,x2-x1));
+  burst(x2,y2,PAL.violet,8,55,2);
+}
+function doHiss() {
+  if(state!=='playing'||player.hissCd>0||player.dashTime>0) return;
+  if(player.resonance<player.hissCost) { popText(player.x,player.y-22,'NEED RESONANCE',PAL.red); tone(90,.09,'square',.04,.8); return; }
+  player.resonance-=player.hissCost; player.hissCd=.55; player.hissAnim=.48;
+  performHiss(player.x,player.y,player.hissRadius,2,'cat');
+  for(let i=0;i<player.echoCount;i++) echoActions.push({at:gameTime+player.echoDelay+i*.42,type:'hiss',x:player.x,y:player.y,r:player.hissRadius*.86,dmg:1.2*player.echoDamage,source:'echo'+i});
+  sfx('hiss'); shake=4; flash=.12; if(navigator.vibrate)navigator.vibrate([10,20,10]);
+}
+function performHiss(x,y,r,dmg,source) {
+  slashes.push({x,y,r,life:.5,max:.5,source,kind:'ring'});
+  for(const e of enemies) if(!e.dead && dist2(x,y,e.x,e.y)<(r+e.r)*(r+e.r)) { e.stun=Math.max(e.stun,source==='cat'?1.15:.55); hitEnemy(e,dmg,source,Math.atan2(e.y-y,e.x-x)); }
+  for(const p of projectiles) if(!p.dead && !p.friendly && dist2(x,y,p.x,p.y)<r*r) {
+    const a=Math.atan2(p.y-y,p.x-x); p.vx=Math.cos(a)*210; p.vy=Math.sin(a)*210; p.friendly=true; p.color=PAL.cyan; p.life=Math.max(p.life,2); sfx('reflect');
+  }
+  burst(x,y,source==='cat'?PAL.cyan:PAL.violet,16,120,2);
+}
+function pointSegDist(px,py,x1,y1,x2,y2) {
+  const vx=x2-x1,vy=y2-y1,wx=px-x1,wy=py-y1,l=vx*vx+vy*vy||1;
+  const t=clamp((wx*vx+wy*vy)/l,0,1); return Math.hypot(px-(x1+vx*t),py-(y1+vy*t));
+}
+
+function hitEnemy(e,dmg,source,ang=0) {
+  if(e.dead) return;
+  const crit=rand()<player.crit && source==='cat'; if(crit)dmg*=2;
+  let resonance=false;
+  if(e.lastSource && e.lastSource!==source && gameTime-e.lastHit<.78 && e.resonanceCd<=0) {
+    dmg+=2+player.level*.12; resonance=true; e.resonanceCd=.6;
+  }
+  e.lastSource=source; e.lastHit=gameTime; e.hp-=dmg; e.hitFlash=.1;
+  e.vx+=Math.cos(ang)*(e.boss?20:55); e.vy+=Math.sin(ang)*(e.boss?20:55);
+  score += Math.round(10*dmg*(1+player.combo*.03));
+  player.combo++; player.comboTime=player.comboWindow;
+  if(resonance){burst(e.x,e.y,PAL.magenta,12,95,2);popText(e.x,e.y-18,'RESONANCE',PAL.magenta);e.hp-=2;sfx('reflect');}
+  else popText(e.x,e.y-12,crit?'CRIT '+Math.ceil(dmg):String(Math.ceil(dmg)),crit?PAL.yellow:(source==='cat'?PAL.white:PAL.violet));
+  sfx('hit');
+  if(e.hp<=0) killEnemy(e);
+}
+function killEnemy(e) {
+  if(e.dead)return; e.dead=true; kills++; player.kills++; score+=e.value*45;
+  burst(e.x,e.y,e.boss?PAL.magenta:(e.elite?PAL.orange:PAL.dust),e.boss?38:12,e.boss?150:85,e.boss?4:2);
+  if(e.boss) {
+    boss=null; portal={x:e.x,y:e.y,r:28,pulse:0}; setBanner('THE BOX IS OPEN', 'Enter the rift to finish the heist.', 3); sfx('win'); flash=.8; shake=12;
+  } else {
+    const count=e.elite?6:Math.max(1,Math.round(e.value/2));
+    for(let i=0;i<count;i++) pickups.push({typ

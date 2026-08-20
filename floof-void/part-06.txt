@@ -1,0 +1,79 @@
+e:'shard',x:e.x+rnd(-8,8),y:e.y+rnd(-8,8),vx:rnd(-45,45),vy:rnd(-45,45),r:3,value:e.elite?2:1,life:12});
+    if(rand()<.045 || e.type==='guardian') pickups.push({type:'fish',x:e.x,y:e.y-8,vx:rnd(-20,20),vy:-40,r:5,value:1,life:14});
+    if(e.guards>=0 && relics[e.guards]) { relics[e.guards].locked=false; setBanner('MOONFISH UNSEALED', 'Grab it before the void closes.', 1.8); }
+  }
+}
+function playerHit(x,y) {
+  if(player.invuln>0||player.dashTime>0||state!=='playing')return;
+  player.lives--; player.damageTaken++; player.invuln=1.15+player.ghostSpeed*.15; player.combo=0; player.comboTime=0; player.resonance=Math.max(0,player.resonance-22);
+  const a=Math.atan2(player.y-y,player.x-x); player.vx+=Math.cos(a)*140; player.vy+=Math.sin(a)*140;
+  burst(player.x,player.y,PAL.red,20,125,3); flash=.32; shake=9; sfx('hurt'); if(navigator.vibrate)navigator.vibrate(35);
+  if(player.lives<=0){state='gameover';sfx('fail');}
+}
+
+// ------------------------------------------------------------
+// Upgrades
+// ------------------------------------------------------------
+const UPGRADES = [
+  {id:'echo',title:'DOUBLE ECHO',icon:'◈',desc:'Add another delayed shadow. Every skill repeats.',ok:()=>player.echoCount<3,apply:()=>player.echoCount++},
+  {id:'claw',title:'RAZOR CLAWS',icon:'///',desc:'+1 claw damage and a wider final combo slash.',ok:()=>true,apply:()=>{player.damage+=1;player.clawRange+=3;}},
+  {id:'pounce',title:'COMET PAWS',icon:'»»',desc:'Pounce hits harder and recharges faster.',ok:()=>player.pounceBaseCd>.72,apply:()=>{player.pounceDamage+=2;player.pounceBaseCd=Math.max(.68,player.pounceBaseCd-.17);}},
+  {id:'hiss',title:"LION'S HISS",icon:')))',desc:'Larger shockwave with a lower resonance cost.',ok:()=>player.hissCost>20,apply:()=>{player.hissRadius+=10;player.hissCost=Math.max(20,player.hissCost-4);}},
+  {id:'magnet',title:'WHISKER FIELD',icon:'⌁',desc:'Pull shards and fish from much farther away.',ok:()=>player.magnet<150,apply:()=>player.magnet+=28},
+  {id:'life',title:'NINTH HEART',icon:'♥',desc:'Restore 3 lives and raise the maximum by 1.',ok:()=>player.maxLives<12,apply:()=>{player.maxLives++;player.lives=Math.min(player.maxLives,player.lives+3);}},
+  {id:'tail',title:'TAIL ORBIT',icon:'@',desc:'A spectral tail-blade circles and cuts enemies.',ok:()=>player.tailBlades<3,apply:()=>player.tailBlades++},
+  {id:'clock',title:'FERAL CLOCK',icon:'⌛',desc:'Combo lasts longer. Echoes arrive sooner.',ok:()=>player.echoDelay>.28,apply:()=>{player.comboWindow+=.45;player.echoDelay=Math.max(.26,player.echoDelay-.08);}},
+  {id:'ghost',title:'GHOST FUR',icon:'✦',desc:'Move faster and stay invulnerable longer after hits.',ok:()=>player.ghostSpeed<4,apply:()=>{player.speed+=10;player.ghostSpeed++;}},
+  {id:'echoDmg',title:'SHADOW TEETH',icon:'◆',desc:'Echo attacks deal 25% more damage.',ok:()=>player.echoDamage<1.8,apply:()=>player.echoDamage+=.25},
+  {id:'crit',title:'GREEN-EYE FOCUS',icon:'◎',desc:'+8% critical chance. Critical claws deal double.',ok:()=>player.crit<.45,apply:()=>player.crit+=.08}
+];
+function triggerLevel() {
+  if(state!=='playing') { pendingLevels++; return; }
+  state='upgrade'; upgradeChoices=[];
+  const pool=UPGRADES.filter(u=>u.ok());
+  while(upgradeChoices.length<3&&pool.length){const i=(rand()*pool.length)|0;upgradeChoices.push(pool.splice(i,1)[0]);}
+  sfx('level');
+}
+function chooseUpgrade(i) {
+  const u=upgradeChoices[i]; if(!u)return; u.apply();
+  burst(player.x,player.y,PAL.cyan,20,100,2); setBanner(u.title, u.desc, 1.6); state='playing';
+  if(pendingLevels>0){pendingLevels--;setTimeout(()=>{if(state==='playing')triggerLevel();},0);}
+}
+function cardRects() {
+  const w=132,h=160,g=10,total=w*3+g*2,x=(W-total)/2; return [0,1,2].map(i=>({x:x+i*(w+g),y:55,w,h}));
+}
+
+// ------------------------------------------------------------
+// Update loop
+// ------------------------------------------------------------
+function update(dt) {
+  realTime += dt;
+  if(state!=='playing') { updateAmbient(dt); return; }
+  gameTime += dt;
+  if(banner.time>0)banner.time-=dt;
+  flash=Math.max(0,flash-dt*1.8); shake=Math.max(0,shake-dt*9);
+  player.invuln=Math.max(0,player.invuln-dt); player.clawCd=Math.max(0,player.clawCd-dt); player.pounceCd=Math.max(0,player.pounceCd-dt); player.hissCd=Math.max(0,player.hissCd-dt);
+  player.attackAnim=Math.max(0,player.attackAnim-dt); player.hissAnim=Math.max(0,player.hissAnim-dt);
+  if(player.comboTime>0){player.comboTime-=dt;if(player.comboTime<=0)player.combo=0;}
+  if(input.clawHeld&&player.clawCd<=0)doClaw();
+
+  musicBeat-=dt; if(musicBeat<=0){musicBeat=boss?.18:.24;musicTick();}
+
+  updatePlayer(dt);
+  updateEchoes(dt);
+  updateEnemies(dt);
+  updateProjectiles(dt);
+  updatePickups(dt);
+  updateRelics(dt);
+  if (bossPending > 0) { bossPending -= dt; if (bossPending <= 0 && !boss) spawnBoss(); }
+  updateParticles(dt);
+  updateSpawns(dt);
+  updateCamera(dt);
+
+  // Record path for visible delayed cats.
+  history.push({x:player.x,y:player.y,facing:player.facing,moving:player.moving});
+  const maxHist=Math.ceil((player.echoDelay+1.25)*60)+10; if(history.length>maxHist)history.splice(0,history.length-maxHist);
+}
+
+function updateAmbient(dt) {
+  flash=Math.max(0,flash-dt*1.5); if(banner.ti

@@ -1,0 +1,97 @@
+t = audioCtx.currentTime;
+  const s = audioCtx.createBufferSource();
+  const f = audioCtx.createBiquadFilter();
+  const g = audioCtx.createGain();
+  s.buffer = noiseBuffer; f.type='lowpass'; f.frequency.value=cutoff;
+  g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  s.connect(f); f.connect(g); g.connect(masterGain); s.start(t); s.stop(t+dur);
+}
+function sfx(name) {
+  if (!soundOn) return;
+  switch(name) {
+    case 'claw': noise(.055,.08,2200); tone(190,.06,'square',.08,.55); break;
+    case 'pounce': tone(110,.14,'sawtooth',.12,2.3); noise(.12,.07,900); break;
+    case 'hiss': noise(.3,.11,2600); tone(520,.22,'triangle',.06,.45); break;
+    case 'hit': tone(90,.09,'square',.1,.55); break;
+    case 'hurt': tone(150,.24,'sawtooth',.14,.28); noise(.15,.06,500); break;
+    case 'pickup': tone(620,.06,'square',.08,1.45); tone(920,.08,'square',.06,1.1,.05); break;
+    case 'relic': [0,1,2,3].forEach((_,i)=>tone(330*Math.pow(1.25,i),.22,'triangle',.08,1,.08*i)); break;
+    case 'level': [0,1,2].forEach((_,i)=>tone(440*Math.pow(1.26,i),.18,'square',.06,1,.07*i)); break;
+    case 'boss': tone(55,.7,'sawtooth',.16,.45); noise(.45,.07,300); break;
+    case 'reflect': tone(820,.08,'triangle',.08,1.9); break;
+    case 'fail': tone(180,.45,'square',.12,.35); break;
+    case 'win': [0,4,7,12].forEach((n,i)=>tone(330*Math.pow(2,n/12),.32,'square',.07,1,.12*i)); break;
+  }
+}
+function musicTick() {
+  if (!soundOn || !audioCtx || state !== 'playing') return;
+  const base = boss ? 55 : 73.42;
+  const seq = boss ? [0,0,3,0,7,6,3,10,0,0,3,0,8,7,3,11] : [0,7,10,7,3,7,12,10,0,7,10,14,3,7,12,15];
+  const n = seq[musicStep % seq.length];
+  tone(base*Math.pow(2,n/12), .11, musicStep%4===0?'square':'triangle', musicStep%4===0?.035:.022, .98);
+  if (musicStep%4===0) tone(base/2,.12,'sine',.035,.72);
+  musicStep++;
+}
+
+// ------------------------------------------------------------
+// World creation
+// ------------------------------------------------------------
+function makePlayer() {
+  return {
+    x: WORLD_W/2, y: WORLD_H/2, vx: 0, vy: 0, r: 11, facing: 0, moving: 0,
+    lives: 9, maxLives: 9, invuln: 0, hitGrace: 0,
+    speed: 112, damage: 2, clawRange: 40, clawArc: 1.55, clawCd: 0, clawStage: 0, clawChain: 0,
+    pounceCd: 0, pounceBaseCd: 1.45, pounceDamage: 4, dashTime: 0, dashDirX: 1, dashDirY: 0, pounceSerial: 0,
+    hissCd: 0, hissRadius: 76, hissCost: 40, resonance: 25,
+    echoCount: 1, echoDelay: 0.62, echoDamage: 0.8,
+    xp: 0, level: 1, xpNext: 10, magnet: 54,
+    combo: 0, comboTime: 0, comboWindow: 2.4, crit: 0.05,
+    tailBlades: 0, tailAngle: 0, ghostSpeed: 0,
+    relics: 0, attackAnim: 0, hissAnim: 0, dashTrail: 0,
+    kills: 0, damageTaken: 0
+  };
+}
+
+function resetGame() {
+  seed = (Date.now() ^ (Math.random()*0xffffffff)) >>> 0;
+  gameTime = 0; score = 0; kills = 0; flash = 0; shake = 0; boss = null; portal = null; bossPending = 0; spawnClock = 1.5;
+  musicStep = 0; musicBeat = 0; pendingLevels = 0;
+  player = makePlayer();
+  obstacles = [
+    {x:120,y:110,w:170,h:52,type:'sofa'}, {x:370,y:90,w:84,h:118,type:'box'},
+    {x:570,y:130,w:210,h:48,type:'shelf'}, {x:940,y:85,w:96,h:92,type:'box'},
+    {x:1140,y:140,w:170,h:50,type:'sofa'}, {x:205,y:360,w:105,h:95,type:'box'},
+    {x:440,y:330,w:190,h:55,type:'rug'}, {x:820,y:310,w:110,h:150,type:'table'},
+    {x:1110,y:350,w:95,h:95,type:'box'}, {x:1260,y:470,w:80,h:150,type:'shelf'},
+    {x:130,y:650,w:180,h:50,type:'sofa'}, {x:420,y:655,w:92,h:125,type:'box'},
+    {x:700,y:620,w:210,h:48,type:'shelf'}, {x:1040,y:690,w:100,h:105,type:'box'},
+    {x:1210,y:720,w:145,h:48,type:'sofa'}
+  ];
+  enemies = []; projectiles = []; pickups = []; particles = []; slashes = []; echoActions = []; history = [];
+  relics = [
+    {x:235,y:235,locked:true,collected:false,guardian:null,pulse:0},
+    {x:1190,y:235,locked:true,collected:false,guardian:null,pulse:1.7},
+    {x:940,y:760,locked:true,collected:false,guardian:null,pulse:3.4}
+  ];
+  relics.forEach((r,i) => {
+    const a = i*2.2 + .4;
+    r.guardian = spawnEnemy('guardian', r.x + Math.cos(a)*58, r.y + Math.sin(a)*58, { guards:i });
+  });
+  camera.x = player.x-W/2; camera.y = player.y-H/2;
+  history.push({x:player.x,y:player.y,facing:player.facing,moving:0});
+  setBanner('STEAL THE THREE MOONFISH', 'Your echoes repeat every skill.', 3.2);
+  runStart = performance.now();
+}
+
+function spawnEnemy(type, x, y, extra={}) {
+  const base = {
+    type, x, y, vx:0, vy:0, stun:0, hitFlash:0, dead:false, touchCd:0, lastHit:-99, lastSource:'',
+    resonanceCd:0, pounceSerial:-1, bladeCd:0, guards:extra.guards ?? -1
+  };
+  let e;
+  if (type==='dust') e = {...base,r:8,hp:3,maxHp:3,speed:rnd(43,62),value:2,ang:rand()*TAU};
+  if (type==='laser') e = {...base,r:10,hp:6,maxHp:6,speed:42,value:5,shoot:rnd(.4,1.6),ang:rand()*TAU};
+  if (type==='roomba') e = {...base,r:14,hp:10,maxHp:10,speed:38,value:7,mode:'seek',timer:rnd(1.2,2.4),ang:rand()*TAU};
+  if (type==='guardian') e = {...base,r:18,hp:24,maxHp:24,speed:32,value:18,mode:'orbit',timer:1.2,ang:rand()*TAU,elite:true};
+  if (type==='boss') e = {...base,r:31,hp:150,maxHp:150,speed:38,value:100,mode:'intro',timer:1.7,ang:0,elite:true,boss:true,phase:1};
+  enemie

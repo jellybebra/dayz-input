@@ -1,0 +1,77 @@
+=1.35;const a=Math.atan2(player.y-e.y,player.x-e.x);for(let i=-1;i<=1;i++)shootProjectile(e.x,e.y,a+i*.22,145,'guardian');}
+}
+function updateBoss(e,dt){
+  if(e.hp<e.maxHp*.62)e.phase=2;if(e.hp<e.maxHp*.3)e.phase=3;
+  e.timer-=dt; const a=Math.atan2(player.y-e.y,player.x-e.x),d=Math.hypot(player.x-e.x,player.y-e.y);
+  if(e.mode==='intro'){e.vx*=.9;e.vy*=.9;if(e.timer<=0){e.mode='suction';e.timer=2.4;}}
+  else if(e.mode==='suction'){
+    const pull=(e.phase===3?95:65)*(1-d/520);if(d<520){player.vx-=Math.cos(a)*pull*dt;player.vy-=Math.sin(a)*pull*dt;}
+    e.vx=lerp(e.vx,Math.cos(a)*20,.03);e.vy=lerp(e.vy,Math.sin(a)*20,.03);
+    if(e.timer<=0){e.mode='burst';e.timer=.55;e.ang=rand()*TAU;}
+  } else if(e.mode==='burst'){
+    e.vx*=.9;e.vy*=.9;if(e.timer<=0){const n=e.phase===1?10:e.phase===2?14:18;for(let i=0;i<n;i++)shootProjectile(e.x,e.y,e.ang+i*TAU/n,110+e.phase*18,'boss');e.mode='tele';e.timer=.8;e.ang=a;shake=6;}
+  } else if(e.mode==='tele'){
+    e.vx*=.88;e.vy*=.88;if(e.timer<=0){e.mode='charge';e.timer=.6;}
+  } else if(e.mode==='charge'){
+    e.vx=Math.cos(e.ang)*(210+e.phase*35);e.vy=Math.sin(e.ang)*(210+e.phase*35);if(e.timer<=0){e.mode='suction';e.timer=2.1-e.phase*.18;if(e.phase>=2){const p=findSpawn(180);spawnEnemy('dust',p.x,p.y);}}
+  }
+  moveCircle(e,e.vx*dt,e.vy*dt,true);
+}
+
+function shootProjectile(x,y,a,speed,kind){
+  const color=kind==='laser'?PAL.red:kind==='guardian'?PAL.orange:PAL.magenta;
+  projectiles.push({x:x+Math.cos(a)*14,y:y+Math.sin(a)*14,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,r:kind==='boss'?4:3,life:5,dead:false,friendly:false,color,near:false,kind});
+  tone(kind==='boss'?95:220,.05,'square',.025,1.25);
+}
+function updateProjectiles(dt){
+  for(const p of projectiles){if(p.dead)continue;p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;
+    if(p.x<0||p.y<0||p.x>WORLD_W||p.y>WORLD_H||p.life<=0||pointBlocked(p.x,p.y,0)){p.dead=true;continue;}
+    if(p.friendly){for(const e of enemies)if(!e.dead&&dist2(p.x,p.y,e.x,e.y)<(p.r+e.r)**2){hitEnemy(e,4,'projectile',Math.atan2(p.vy,p.vx));p.dead=true;break;}}
+    else {
+      const d=Math.hypot(p.x-player.x,p.y-player.y);
+      if(d<player.r+p.r){playerHit(p.x,p.y);p.dead=true;}
+      else if(!p.near&&d<player.r+18){p.near=true;player.resonance=clamp(player.resonance+9,0,100);score+=30;popText(player.x,player.y-20,'NEAR MISS',PAL.cyan);tone(720,.04,'triangle',.025,1.35);}
+    }
+  }
+  projectiles=projectiles.filter(p=>!p.dead);
+}
+
+function updatePickups(dt){
+  for(const p of pickups){p.life-=dt;p.vx*=Math.pow(.05,dt);p.vy*=Math.pow(.05,dt);p.vy+=8*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;
+    const d=Math.hypot(player.x-p.x,player.y-p.y);if(d<player.magnet){const pull=clamp(1-d/player.magnet,.05,1)*400;p.x+=(player.x-p.x)/Math.max(1,d)*pull*dt;p.y+=(player.y-p.y)/Math.max(1,d)*pull*dt;}
+    if(d<player.r+p.r+4){p.life=0;collectPickup(p);}
+  }
+  pickups=pickups.filter(p=>p.life>0);
+}
+function collectPickup(p){
+  if(p.type==='shard'){player.xp+=p.value;player.resonance=clamp(player.resonance+2*p.value,0,100);score+=25*p.value;while(player.xp>=player.xpNext){player.xp-=player.xpNext;player.level++;player.xpNext=Math.floor(player.xpNext*1.32+4);pendingLevels++;}if(pendingLevels>0&&state==='playing'){pendingLevels--;triggerLevel();}}
+  if(p.type==='fish'){player.lives=Math.min(player.maxLives,player.lives+1);player.resonance=clamp(player.resonance+20,0,100);score+=120;}
+  burst(p.x,p.y,p.type==='fish'?PAL.yellow:PAL.cyan,6,50,2);sfx('pickup');
+}
+function updateRelics(dt){
+  for(const r of relics){r.pulse+=dt;if(r.collected)continue;
+    if(!r.locked&&dist2(player.x,player.y,r.x,r.y)<(player.r+18)**2){r.collected=true;player.relics++;player.lives=Math.min(player.maxLives,player.lives+2);player.resonance=100;score+=1500;sfx('relic');flash=.7;shake=10;setBanner(`MOONFISH ${player.relics}/3`,player.relics<3?'The rift grows louder.':'Something enormous is waking.',2.5);
+      if(player.relics===3) bossPending=.45;
+    }
+  }
+  if(portal){portal.pulse+=dt;if(dist2(player.x,player.y,portal.x,portal.y)<(player.r+portal.r)**2){state='win';score+=Math.max(0,6000-Math.floor(gameTime*20));sfx('win');}}
+}
+function spawnBoss(){const p=findSpawn(320);boss=spawnEnemy('boss',p.x,p.y);setBanner('THE VACUUM WAKES','Break it with player + echo resonance.',3.4);sfx('boss');flash=.9;shake=14;}
+
+let spawnClock=1.5;
+function updateSpawns(dt){
+  if(boss)return;spawnClock-=dt;if(spawnClock>0)return;
+  const danger=1+gameTime/75+player.relics*.45;spawnClock=Math.max(.65,2.25-danger*.17);
+  if(enemies.filter(e=>!e.dead&&!e.elite).length>26)return;
+  const p=findSpawn(220),roll=rand();let type='dust';if(gameTime>25&&roll>.68)type='laser';if(gameTime>42&&roll>.86)type='roomba';spawnEnemy(type,p.x,p.y);
+  if(danger>2.2&&rand()<.24){const q=findSpawn(180);spawnEnemy('dust',q.x,q.y);}
+}
+function updateCamera(dt){
+  const tx=clamp(player.x-W/2,0,WORLD_W-W),ty=clamp(player.y-H/2,0,WORLD_H-H);
+  camera.x=lerp(camera.x,tx,1-Math.pow(.0008,dt));camera.y=lerp(camera.y,ty,1-Math.pow(.0008,dt));
+  camera.sx=shake?rnd(-shake,shake):0;camera.sy=shake?rnd(-shake,shake):0;
+}
+
+// ------------------------------------------------------------
+// Particles
+// ----------------------------------------------------------

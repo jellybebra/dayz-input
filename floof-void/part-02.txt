@@ -1,0 +1,98 @@
+OvvQHg3k/cM3FgBsD//OS09NE7TrDOZDHFRcg8kZUpKCyvCLrrjxyZHN+rd20CfgBiuDlVLoqXq81GnBN37/zwXaw/m4ssJZtj5gNgPWXuXTz6/X8l9Uwb4zMAXjk/QzG+cWyoZ3iYyGXX5fjkJDutDW1Mtn1N3ppWwN/lz6VzbJ9yy8M/eli8fNyG2E4QUxMp8cMaYqvZIgJwuzU2tAPBIO0Mm/bm1oQOgTNnRStDyectlHzDsZt7o1HmCzVFeDwls0HX02d+Bc5wMR//3OdZE4QfewLA1NxFANH4OuIpAD3Dw6z1Bif2UpEjoyPPPfYEgBuO30aIbULZ43LDBQDDI0ycXDqnHxMJMbl+/8Hf+853/p4+1pHTagwNPaF5ugF//YftftYmfLFR2OjI6Ih4u51eLtzbEzbeDhsaHmZXZLx/gK8eDnT5GhTXhKzV9bivM2gmIFUpsK1DgwcgEo5w/IvPI720zDm9fq8sBI5PIupzzaytA3jyx6fu+uQ9AEbHR/mjUorxOyZdHR3Ur7FDh/XW8NAwDWexLt354bso/G2I7ULFXObSwSuLIp70jKZJqWmtOu72Aujv7dU8HQBqsQW+tssXeUNlPas5IW7iyOEbD+/XzUjAL/p+RJZe1nQG+Tv7TCvWBJbDChsZvkcUO3+BJK3jOpn0Gq8RD+07AKCW2yCdO8LdXxgfpXjNx5PmsaxcIERKLtbT+4Zv4C4WbpcuXiIyDkyMWzuKjI6Ym6aHSdU48s9+UFEpUbw0T0fQK/HL+gP6d+cTelzoAwHs7e8ncEQdJAf8FCk52CliRKO4tLgQCgYbBM44oK8nQoXmIN17Dh7oGhwA8Obrr5F6bj/x3rDHDuBnj7/45NQ0gG9++UG9Rb9xRQx/8ocuokjSvs/PzQ90blA9eVW90Wh8eARA/8JaG2K7gJhZv0jM4nUygotTMM0jVgSU0+nIFFUA0YG+xPIqH06H4SAO3TB5XSRkfjLsBJs9jmihI7MRVysAlqcv4NBhDorqkrqRIX8HjV+pYpttdm1twuCBc6+/QTV4NpEE8B8//KG4WjZAps9dEL+ZQvg4AyFKatDt4nfJ2VxA9lFD9rIevON92w0cCuopKyX+qIUwfkK8RPePCRz1uZyBUGSgD8BAZ4DIEuHIXr26GZGmhZoSK1Qw/RZvwN/lpwy/eeox2miqFd1gNr3xivF6V8jnB3DoyD6KaYcskxMeOX06sXYz5ZVdnXxC75mMjo/yYgJ79siGUM5OTQGYmJzklfe1jeLOEKsUFfE27TbH6bVYLstMJv8P79E94cJVvZ3YPTYR6QwQC0KzNifEtRr8tCzMQfOWocHe2YAfwOrcxWdPvyxk96ZjN91x6y0Annnq6SPHb9Fl6MhhAN/467/686/9Scvzjw738vxBt0u/GMkn8lpZXmEeEX0AHHlFEYyje83Gl8jN63vHbqJP23PdMICVxIbXZaeshvYdBBD2+8SphVSJ6GyDr2Qmw+uODHhKBSeRJTtcVDfethjC5KzgdDbL5kZeURZOPQrg3Jmza4oCY1IWgJPHbuZL/DB+P4RfwW8ksoRrBdDr9wG4uLKidyb3jrUhthPExPQhMZgl3sBpXjjjoL+39+plvQcsD/Tpu/y6g9hMnKYRYcWQiU0HaJQaxXqaD3agcyQpZQB4fFW3pA+Kkq1FHtH1nHv9DWpupqCIyVE8YLw3/Gsn38/qTKQPhYVTrcwOK7Bnj6gHKWceX3V+bh5Avlj5f6XtvMlmtWBeAAAAAElFTkSuQmCC';
+
+const PAL = {
+  void: '#070916', void2: '#0c1023', ink: '#151a31', floor: '#24223a', floor2: '#2d2946',
+  wood: '#6d4e50', wood2: '#8a6260', cream: '#f3ead8', white: '#f8fbff', grey: '#777a89',
+  darkGrey: '#404352', cyan: '#72f4d1', cyan2: '#30bea9', magenta: '#ff5ebc', violet: '#9d73ff',
+  red: '#ff4f69', orange: '#ffad5a', yellow: '#ffe46b', green: '#a6f36b', blue: '#6fb5ff',
+  shadow: '#02030a', dust: '#c0a9d0'
+};
+
+let state = 'title';
+let pausedFrom = 'playing';
+let gameTime = 0;
+let realTime = 0;
+let last = performance.now();
+let accumulator = 0;
+let seed = 1;
+let flash = 0;
+let shake = 0;
+let banner = { text: '', sub: '', time: 0, max: 0 };
+let score = 0;
+let kills = 0;
+let runStart = 0;
+let boss = null;
+let portal = null;
+let bossPending = 0;
+let upgradeChoices = [];
+let pendingLevels = 0;
+let soundOn = true;
+let musicBeat = 0;
+let musicStep = 0;
+let audioCtx = null;
+let masterGain = null;
+let noiseBuffer = null;
+
+const camera = { x: 0, y: 0, sx: 0, sy: 0 };
+const input = {
+  keys: Object.create(null),
+  joy: { active: false, id: null, bx: 70, by: H - 56, x: 0, y: 0, dx: 0, dy: 0 },
+  clawHeld: false,
+  pointers: new Map()
+};
+
+let player;
+let obstacles = [];
+let enemies = [];
+let projectiles = [];
+let pickups = [];
+let relics = [];
+let particles = [];
+let slashes = [];
+let echoActions = [];
+let history = [];
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const dist2 = (ax, ay, bx, by) => (ax-bx)*(ax-bx)+(ay-by)*(ay-by);
+const rand = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+const rnd = (a, b) => a + rand() * (b - a);
+const choose = a => a[(rand() * a.length) | 0];
+const angleDiff = (a, b) => Math.atan2(Math.sin(a-b), Math.cos(a-b));
+const fmtTime = s => `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
+
+function setBanner(text, sub = '', duration = 2.2) {
+  banner = { text, sub, time: duration, max: duration };
+}
+
+// ------------------------------------------------------------
+// Audio — generated live, no external files
+// ------------------------------------------------------------
+function initAudio() {
+  if (audioCtx) { if (audioCtx.state === 'suspended') audioCtx.resume(); return; }
+  try {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = soundOn ? 0.22 : 0;
+    masterGain.connect(audioCtx.destination);
+    const len = audioCtx.sampleRate * 0.4;
+    noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+    const d = noiseBuffer.getChannelData(0);
+    for (let i=0;i<len;i++) d[i] = Math.random()*2-1;
+  } catch (_) { soundOn = false; }
+}
+function tone(freq, dur=0.08, type='square', vol=0.12, slide=1, when=0) {
+  if (!soundOn || !audioCtx || !masterGain) return;
+  const t = audioCtx.currentTime + when;
+  const o = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  o.frequency.exponentialRampToValueAtTime(Math.max(25, freq*slide), t+dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t+0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+  o.connect(g); g.connect(masterGain); o.start(t); o.stop(t+dur+0.02);
+}
+function noise(dur=0.08, vol=0.08, cutoff=1200) {
+  if (!soundOn || !audioCtx || !masterGain || !noiseBuffer) return;
+  const 
